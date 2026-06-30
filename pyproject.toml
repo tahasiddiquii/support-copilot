@@ -1,0 +1,59 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "support-copilot"
+version = "0.1.0"
+description = "A production customer-support agent: LangGraph supervisor + specialist handoffs, deterministic tools with risk-rating, human-in-the-loop refunds, guardrails, embedded eval probes gated in CI, and Langfuse traces. Runs fully offline."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "Taha Siddiqui", email = "work.tahasiddiqui@gmail.com" }]
+keywords = [
+  "ai-agents", "agentic-workflow", "langgraph", "multi-agent", "supervisor",
+  "human-in-the-loop", "guardrails", "llm-evaluation", "observability",
+  "langfuse", "mcp", "customer-support", "llmops", "python",
+]
+classifiers = [
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "License :: OSI Approved :: MIT License",
+]
+dependencies = [
+  "langgraph>=1.0",
+  "langfuse>=3.0",
+  "pydantic>=2.7",
+  "pydantic-settings>=2.2",
+  "rich>=13.7",
+  "python-dotenv>=1.0",
+]
+
+[project.optional-dependencies]
+openai = ["openai>=1.30"]
+anthropic = ["anthropic>=0.30"]
+dev = ["ruff>=0.6", "pytest>=8.2", "pre-commit>=3.7"]
+
+[project.scripts]
+support-copilot = "support_copilot.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/tahasiddiquii/support-copilot"
+Source = "https://github.com/tahasiddiquii/support-copilot"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/support_copilot"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "C4"]
+ignore = ["E501", "B008", "UP042"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src", "."]
+addopts = "-q"
+testpaths = ["tests"]

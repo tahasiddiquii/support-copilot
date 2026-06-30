@@ -1,0 +1,10 @@
+services:
+  eval:
+    build: .
+    image: support-copilot:latest
+    command: ["eval"]
+
+  demo:
+    build: .
+    image: support-copilot:latest
+    command: ["demo"]
