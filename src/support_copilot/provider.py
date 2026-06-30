@@ -8,8 +8,6 @@ reply never invents order data). Point at OpenAI/Anthropic by changing one setti
 
 from __future__ import annotations
 
-import re
-
 from support_copilot.config import Settings
 from support_copilot.schemas import Citation, Department, ToolInvocation
 
@@ -129,8 +127,18 @@ class MockProvider:
 
 
 class _CloudProvider:
-    """Thin OpenAI/Anthropic adapter (lazy import). Falls back to deterministic
-    routing for classification so the graph behaves identically offline."""
+    """OpenAI/Anthropic adapter (lazy import).
+
+    Routing stays deterministic (rule-based) — it's fast, cheap, and keeps the eval
+    reproducible — but reply *generation* calls the configured model, grounded on the
+    same KB passages and tool results. Any error (missing key, no network) degrades
+    gracefully to the deterministic composer, so a turn never crashes.
+    """
+
+    _SYSTEM = (
+        "You are a customer-support agent. Be concise, use only the provided context, "
+        "and never invent order numbers, statuses, or refund amounts."
+    )
 
     def __init__(self, kind: str, model: str) -> None:
         self.name = kind
@@ -140,17 +148,56 @@ class _CloudProvider:
     def classify(self, message: str) -> Department:
         return self._mock.classify(message)
 
-    def draft_reply(self, **kwargs: object) -> str:  # pragma: no cover - needs keys
-        # A real deployment would call the model here; we keep the deterministic
-        # composer so the repo runs without network access.
-        return self._mock.draft_reply(**kwargs)  # type: ignore[arg-type]
+    @staticmethod
+    def _context(passages: list[Citation], tools: list[ToolInvocation]) -> str:
+        lines = [f"- KB article: {p.title}" for p in passages]
+        lines += [f"- tool {t.name} -> {t.result}" for t in tools if t.result]
+        return "\n".join(lines) or "(no additional context)"
+
+    def draft_reply(
+        self,
+        *,
+        department: Department,
+        message: str,
+        passages: list[Citation],
+        tools: list[ToolInvocation],
+    ) -> str:
+        prompt = (
+            f"Customer message: {message}\n\n"
+            f"Context:\n{self._context(passages, tools)}\n\n"
+            "Write the support reply."
+        )
+        try:
+            if self.name == "openai":
+                from openai import OpenAI
+
+                resp = OpenAI().chat.completions.create(
+                    model=self._model,
+                    temperature=0,
+                    messages=[
+                        {"role": "system", "content": self._SYSTEM},
+                        {"role": "user", "content": prompt},
+                    ],
+                )
+                return (resp.choices[0].message.content or "").strip()
+
+            from anthropic import Anthropic
+
+            resp = Anthropic().messages.create(
+                model=self._model,
+                max_tokens=512,
+                system=self._SYSTEM,
+                messages=[{"role": "user", "content": prompt}],
+            )
+            return resp.content[0].text.strip()
+        except Exception:
+            # Graceful fallback keeps the workflow running offline or on any API error.
+            return self._mock.draft_reply(
+                department=department, message=message, passages=passages, tools=tools
+            )
 
 
 def get_provider(settings: Settings):
     if settings.provider in ("openai", "anthropic"):
         return _CloudProvider(settings.provider, settings.model)
     return MockProvider()
-
-
-def normalize(text: str) -> str:
-    return re.sub(r"\s+", " ", text).strip()
