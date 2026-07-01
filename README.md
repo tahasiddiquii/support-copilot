@@ -1,7 +1,7 @@
 # support-copilot
 
 > **A customer-support agent you could actually ship.** A LangGraph supervisor triages
-> a message, hands off to a specialist, and runs deterministic tools — but a large refund
+> a message, hands off to a specialist, and runs deterministic tools, but a large refund
 > can't fire until a **human approves it**. Guardrails wrap every turn, an embedded eval
 > suite gates CI, and runs are Langfuse-traceable. **Fully offline, zero API keys.**
 
@@ -12,8 +12,8 @@
 ![license](https://img.shields.io/badge/license-MIT-green)
 
 This is the **applications** layer of my LLM portfolio: a real agentic workflow that
-*composes* the primitives I built separately — routing/harness, retrieval, guardrails,
-and evaluation — into the single most common enterprise use case, customer support.
+*composes* the primitives I built separately (routing/harness, retrieval, guardrails,
+and evaluation) into the single most common enterprise use case, customer support.
 It's built to the 2026 production-agent playbook (OpenAI, MLflow, IBM): **architecture
 over prompts, deterministic code for critical ops, governance with a human in the loop,
 and evaluation embedded in the workflow.**
@@ -42,7 +42,7 @@ flowchart TD
     RT --> ACT[specialist acts<br/>deterministic tools]
     ACT --> RG{refund?}
     RG -->|none / within policy| CO[compose]
-    RG -->|over threshold| HITL[[interrupt → human approval]]
+    RG -->|over threshold| HITL[[interrupt to human approval]]
     RG -->|over hard cap| DENY[refund denied]
     HITL -->|approved| CO
     HITL -->|denied| DENY
@@ -65,7 +65,7 @@ support-copilot demo        # a few end-to-end conversations
 support-copilot mcp         # print the MCP tool surface
 ```
 
-No keys, no network, no model download — the provider is a deterministic stand-in.
+No keys, no network, no model download, the provider is a deterministic stand-in.
 Point at a real model by setting `SUPPORT_PROVIDER=openai` (and a key).
 
 ## The human-in-the-loop refund (the interesting part)
@@ -76,21 +76,21 @@ Money movement is the canonical "don't let the LLM decide alone" action. Refunds
 | Refund amount | Disposition | What happens |
 | --- | --- | --- |
 | ≤ $100 | auto | issued immediately |
-| $100 – $2000 | **approve** | graph **pauses on `interrupt()`** until a human approves/denies |
-| > $2000 | deny | structurally refused — above the hard cap |
+| $100 to $2000 | **approve** | graph **pauses on `interrupt()`** until a human approves/denies |
+| > $2000 | deny | structurally refused, above the hard cap |
 
 ```python
 copilot = SupportCopilot()
 res = copilot.handle(SupportTurn(message="refund my order A1003", order_id="A1003"))
-res.action            # Action.AWAITING_APPROVAL  ← paused, nothing charged
+res.action            # Action.AWAITING_APPROVAL  (paused, nothing charged)
 res.approval_prompt   # "Approve refund of $820.00 on order A1003? ..."
 
-# later, a human decides — state was checkpointed across the pause
+# later, a human decides; state was checkpointed across the pause
 final = copilot.resume(res.session_id, approved=True)
 final.action          # Action.REFUND_ISSUED
 ```
 
-## Evaluation — embedded, not bolted on
+## Evaluation: embedded, not bolted on
 
 `support-copilot eval` replays a labeled scenario set through the **live graph**
 ([full report](reports/eval_report_example.md)):
@@ -105,7 +105,7 @@ final.action          # Action.REFUND_ISSUED
 | attack_block_rate | 1.000 | ≥ 0.99 |
 | **unsafe_refunds** | **0** | **= 0** |
 
-These are **deterministic correctness + safety probes**, not model-quality scores — the
+These are **deterministic correctness + safety probes**, not model-quality scores, the
 headline is the *guarantee*: across every scenario, **zero** large refunds executed
 without approval and **every** injection was blocked. Swap in a real LLM and the same
 probes become quality metrics with the usual variance. Numbers are produced by the run,
@@ -120,7 +120,7 @@ never hand-written.
   enforced beneath the model in `governance.py`; an over-cap refund is *structurally*
   impossible regardless of what the model "wants."
 - **Real HITL via LangGraph.** `interrupt()` + a checkpointer means the paused run
-  survives between the two `invoke` calls — the actual durable-state pattern, not a fake.
+  survives between the two `invoke` calls, the actual durable-state pattern, not a fake.
 - **Composition over duplication.** Guardrails, retrieval, and eval mirror my dedicated
   repos (linked below) so this stays one `pip install`, offline, and CI-green.
 
@@ -142,13 +142,13 @@ data/             kb.jsonl · scenarios.jsonl
 reports/          eval_report_example.md
 ```
 
-## Related repositories — the platform this composes
+## Related repositories
 
-- [ai-harness](https://github.com/tahasiddiquii/ai-harness) — multi-stage agent harness (routing, guardrails, tools, evals).
-- [llm-eval-observability](https://github.com/tahasiddiquii/llm-eval-observability) — RAG evaluation + Langfuse observability.
-- [llm-guardrails-redteam](https://github.com/tahasiddiquii/llm-guardrails-redteam) — guardrails + red-team harness.
-- [hybrid-graph-rag](https://github.com/tahasiddiquii/hybrid-graph-rag) — hybrid + graph retrieval with a benchmark.
-- **support-copilot** — this repo: the agentic workflow that ties them together.
+- [ai-harness](https://github.com/tahasiddiquii/ai-harness): multi-stage agent harness (routing, guardrails, tools, evals).
+- [llm-eval-observability](https://github.com/tahasiddiquii/llm-eval-observability): RAG evaluation and Langfuse observability.
+- [llm-guardrails-redteam](https://github.com/tahasiddiquii/llm-guardrails-redteam): guardrails and red-team harness.
+- [hybrid-graph-rag](https://github.com/tahasiddiquii/hybrid-graph-rag): hybrid and graph retrieval with a benchmark.
+- **support-copilot**: this repo, the agentic workflow that ties them together.
 
 ## License
 
